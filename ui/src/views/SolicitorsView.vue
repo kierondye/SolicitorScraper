@@ -99,7 +99,7 @@ async function exportSolicitors() {
 
   const link = document.createElement('a')
   link.href = url
-  link.download = 'export.csv'
+  link.download = 'solicitors.csv'
   link.click()
 
   window.URL.revokeObjectURL(url)
