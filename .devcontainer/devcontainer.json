@@ -10,12 +10,14 @@
   },
 
   "forwardPorts": [
+    5495,
     5173
   ],
 
   "customizations": {
     "vscode": {
       "extensions": [
+        "ms-dotnettools.csdevkit",
         "Vue.volar"
       ]
     }
