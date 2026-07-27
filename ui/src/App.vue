@@ -61,7 +61,7 @@ async function handleRemoveLocation(id: string) {
 </script>
 
 <template>
-  <main>
+  <main class="app-shell">
     <h1>Solicitor Scraper</h1>
 
     <AddLocationForm
@@ -88,3 +88,13 @@ async function handleRemoveLocation(id: string) {
     />
   </main>
 </template>
+
+<style scoped>
+.app-shell {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 3rem);
+}
+</style>
