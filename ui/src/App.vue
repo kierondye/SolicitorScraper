@@ -22,10 +22,35 @@ import { RouterLink, RouterView } from 'vue-router'
 
 <style scoped>
 .app-shell {
-  box-sizing: border-box;
   width: 100%;
-  max-width: 72rem;
+  max-width: 90rem;
   margin-inline: auto;
   padding: clamp(1rem, 3vw, 3rem);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 2rem;
+  padding-block-end: 1rem;
+  border-bottom: 1px solid var(--colour-border-light);
+}
+
+nav a {
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-control);
+  color: var(--colour-navy);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: #e6f4f8;
+}
+
+nav a.router-link-active {
+  background: var(--colour-navy);
+  color: white;
 }
 </style>

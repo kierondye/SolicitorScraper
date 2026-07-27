@@ -130,4 +130,66 @@ describe('SolicitorsView', () => {
     expect(table.text()).toContain('01234567890')
   })
 
+  it('reveals additional solicitor details when expanded', async () => {
+    const bristol = {
+        id: '9db60865-9f12-4df8-934d-314bc00890b9',
+        name: 'Bristol',
+    }
+
+    const solicitor: Solicitor = {
+        name: 'Example Solicitors',
+        address: '1 High Street',
+        phoneNumber: '01234567890',
+        websiteUrl: 'https://example.com',
+        email: '/enquiry-form.asp?solicitor=example',
+        description: 'Example description',
+        moreInfoUrl: '/example-solicitors.html',
+        qualityMarks: 'Lexcel',
+        locationId: bristol.id,
+        locationName: bristol.name,
+    }
+
+    vi.mocked(getLocations).mockResolvedValue([bristol])
+    vi.mocked(getSolicitors).mockResolvedValue([solicitor])
+
+    const wrapper = mount(SolicitorsView)
+    await flushPromises()
+
+    await wrapper
+        .get(`input[value="${bristol.id}"]`)
+        .setValue(true)
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('1 High Street')
+
+    await wrapper
+        .get(
+        'button[aria-label="Show details for Example Solicitors"]',
+        )
+        .trigger('click')
+
+    const details = wrapper.get('dl')
+
+    expect(details.text()).toContain('1 High Street')
+    expect(details.text()).toContain('Example description')
+    expect(details.text()).toContain('Lexcel')
+
+    expect(
+      details.get('a[href="https://example.com"]').text(),
+    ).toBe('Visit website')
+
+    expect(
+      details.get(
+        'a[href="https://www.solicitors.com/enquiry-form.asp?solicitor=example"]',
+      ).text(),
+    ).toBe('Email')
+
+    expect(
+      details.get(
+        'a[href="https://www.solicitors.com/example-solicitors.html"]',
+      ).text(),
+    ).toBe('More information')
+  })
 })
