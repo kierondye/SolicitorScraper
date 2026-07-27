@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 builder.Services.AddLocationServices();
+builder.Services.AddSolicitorsDotComClient();
 
 var app = builder.Build();
 

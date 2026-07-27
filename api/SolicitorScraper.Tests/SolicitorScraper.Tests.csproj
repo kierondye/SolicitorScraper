@@ -24,4 +24,8 @@
     <ProjectReference Include="..\SolicitorScraper.Api\SolicitorScraper.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\solicitors.com\*.html" LinkBase="solicitors.com" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

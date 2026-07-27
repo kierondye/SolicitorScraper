@@ -1,5 +1,9 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net;
+using System.Net.Http.Json;
+using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace SolicitorScraper.Tests;
 
@@ -16,7 +20,16 @@ public class LocationApiTests : IDisposable
 
     private HttpClient CreateFactoryClient()
     {
-        var client = factory.CreateClient();
+        var client = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.ConfigureHttpClientDefaults(client =>
+                {
+                    client.AddHttpMessageHandler(() => new OutboundHttpStub());
+                });            
+            });
+        }).CreateClient();
         return client;
     }
 
@@ -98,7 +111,23 @@ public class LocationApiTests : IDisposable
         Assert.Equal(8, locations?.Length);
     }
 
+    [Fact]
+    public async Task Post_UnsupportedLocation_ReturnsBadRequestAndLocationCountIsEight()
+    {
+        // Arrange
+        const string ExistingLocationName = "Nowhere";
+        var client = CreateFactoryClient();
 
+        // Act
+        var addLocationResponse = await client.PostAsJsonAsync(ApiEndpointPath, new AddLocationRequest(ExistingLocationName));
+        var getLocationsResponse = await client.GetAsync(ApiEndpointPath);
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, addLocationResponse.StatusCode);
+        getLocationsResponse.EnsureSuccessStatusCode();
+        var locations = await getLocationsResponse.Content.ReadFromJsonAsync<Location[]>();
+        Assert.Equal(8, locations?.Length);
+    }
 
     public void Dispose()
     {
@@ -108,4 +137,42 @@ public class LocationApiTests : IDisposable
     private record Location(Guid Id, string Name);
 
     private record AddLocationRequest(string Name);
+
+    /// <summary>
+    /// Intercepts HTTP calls and directs www.solicitors.com to local folder.
+    /// </summary>
+    private sealed class OutboundHttpStub : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Uri uri = request.RequestUri
+                ?? throw new InvalidOperationException("Request URI was missing.");
+
+            if (!uri.Host.Equals("www.solicitors.com",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Unexpected outbound HTTP request: {request.Method} {uri}");
+            }
+
+            string filename = Path.GetFileName(uri.AbsolutePath);
+            string fixturePath = Path.Combine(
+                AppContext.BaseDirectory,
+                "solicitors.com",
+                filename);
+
+            if (!File.Exists(fixturePath))
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            string html = await File.ReadAllTextAsync(
+                fixturePath, cancellationToken);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(html, Encoding.UTF8, "text/html")
+            };
+        }
+    }
 }

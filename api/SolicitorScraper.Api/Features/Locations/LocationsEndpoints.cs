@@ -11,7 +11,7 @@ public static class LocationEndpoints
         return routes;
     }
 
-    private static async Task<IResult> AddLocation(AddLocationCommand addLocationCommand, InMemoryLocationRepository locationRepository)
+    private static async Task<IResult> AddLocation(AddLocationCommand addLocationCommand, InMemoryLocationRepository locationRepository, SolicitorsDotComClient solicitorsDotComClient)
     {
         if (!Location.IsValidName(addLocationCommand.Name))
         {
@@ -21,6 +21,10 @@ public static class LocationEndpoints
         if (await locationRepository.GetByNameAsync(newLocation!.Name) is { } locations && locations.Any())
         {
             return Results.Conflict($"A location with the name '{addLocationCommand.Name}' already exists.");
+        }
+        if (await solicitorsDotComClient.ValidateLocationNameAsync(newLocation!.Name) is { } validationResult && !validationResult.IsValid)
+        {
+            return Results.BadRequest($"Unsupported location name: '{addLocationCommand.Name}'.");
         }
         await locationRepository.AddAsync(newLocation!);
         return Results.Created($"/locations/{newLocation!.Id}", newLocation);
