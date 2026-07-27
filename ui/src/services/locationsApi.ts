@@ -9,3 +9,19 @@ export async function getLocations(): Promise<Location[]> {
 
   return await response.json() as Location[]
 }
+
+export async function createLocation(name: string): Promise<Location> {
+  const response = await fetch('/api/locations', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ name }),
+  })
+
+  if (!response.ok) {
+    throw new Error('Failed to create location')
+  }
+
+  return (await response.json()) as Location
+}

@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 import LocationList from '@/components/LocationList.vue'
-import { getLocations } from '@/services/locationsApi'
+import AddLocationForm from '@/components/AddLocationForm.vue'
+import { createLocation, getLocations } from '@/services/locationsApi'
 import type { Location } from '@/types/Location'
 
 const locations = ref<Location[]>([])
 const isLoading = ref(true)
 const errorMessage = ref<string | null>(null)
+const isAddingLocation = ref(false)
+const addLocationError = ref('')
+const newLocationName = ref('')
+watch(newLocationName, () => {
+  addLocationError.value = ''
+})
 
 onMounted(async () => {
   try {
@@ -18,11 +25,39 @@ onMounted(async () => {
     isLoading.value = false
   }
 })
+
+async function handleAddLocation(name: string) {
+  if (isAddingLocation.value) {
+    return
+  }
+
+  isAddingLocation.value = true
+  addLocationError.value = ''
+
+  try {
+    const createdLocation = await createLocation(name)
+
+    locations.value.push(createdLocation)
+    newLocationName.value = ''
+  } catch {
+    addLocationError.value =
+      'Could not add the location. Please try again.'
+  } finally {
+    isAddingLocation.value = false
+  }
+}
 </script>
 
 <template>
   <main>
     <h1>Solicitor Scraper</h1>
+
+    <AddLocationForm
+      v-model="newLocationName"
+      :is-submitting="isAddingLocation"
+      :error-message="addLocationError"
+      @submit="handleAddLocation"
+    />
 
     <p v-if="isLoading">
       Loading locations…
