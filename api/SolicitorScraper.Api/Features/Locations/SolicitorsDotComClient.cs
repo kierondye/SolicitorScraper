@@ -1,12 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Encodings.Web;
+using Microsoft.Extensions.Http.Logging;
 using Microsoft.Extensions.Options;
 
 namespace SolicitorScraper.Api.Features.Locations;
 
 public static class SolicitorsDotComClientRegistration
 {
-    public static IServiceCollection AddSolicitorsDotComClient(this IServiceCollection services)
+    public static IServiceCollection AddSolicitorsDotComClient(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<SolicitorsDotComOptions>()
             .BindConfiguration(SolicitorsDotComOptions.ConfigurationSectionName)
@@ -17,7 +18,20 @@ public static class SolicitorsDotComClientRegistration
             SolicitorsDotComOptions value 
                 = services.GetRequiredService<IOptions<SolicitorsDotComOptions>>().Value;
             client.BaseAddress = new Uri(value.BaseUrl);
+        })
+        .AddExtendedHttpClientLogging(options =>
+        {
+            // binding to the options supports DataClassificationTypeConverter
+            // this is required for deserializing some of the property types
+            // passing configuration directly to AddExtendedHttpClientLogging does not support all properties
+            configuration
+                .GetSection(SolicitorsDotComOptions.HttpClientLoggingConfigurationSectionName)
+                .Bind(options);
         });
+
+        // redaction is required for httpclient logging
+        services.AddRedaction();
+
         return services;
     }
 }
