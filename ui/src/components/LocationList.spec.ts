@@ -33,4 +33,25 @@ describe('LocationList', () => {
 
     expect(wrapper.text()).toContain('No locations have been added.')
   })
+
+  it('emits the selected location ID when removal is requested', async () => {
+    const bristol = {
+      id: '9db60865-9f12-4df8-934d-314bc00890b9',
+      name: 'Bristol',
+    }
+
+    const wrapper = mount(LocationList, {
+      props: {
+        locations: [bristol],
+      },
+    })
+
+    await wrapper
+      .get('button[aria-label="Remove Bristol"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('remove')).toEqual([
+      [bristol.id],
+    ])
+  })
 })

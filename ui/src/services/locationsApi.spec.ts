@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   createLocation,
+  deleteLocation,
 } from './locationsApi'
 
 describe('locationsApi', () => {
@@ -50,6 +51,43 @@ describe('locationsApi', () => {
 
     await expect(createLocation('Bristol')).rejects.toThrow(
         'Failed to create location',
+    )
+  })
+
+  it('deletes the selected location', async () => {
+    const id = '9db60865-9f12-4df8-934d-314bc00890b9'
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(null, {
+        status: 204,
+        }),
+    )
+
+    vi.stubGlobal('fetch', fetchMock)
+
+    await deleteLocation(id)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+        `/api/locations/${id}`,
+        {
+        method: 'DELETE',
+        },
+    )
+  })
+
+  it('throws when the server cannot delete the location', async () => {
+    const id = '9db60865-9f12-4df8-934d-314bc00890b9'
+
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(null, {
+        status: 500,
+        }),
+    )
+
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteLocation(id)).rejects.toThrow(
+        'Failed to delete location',
     )
   })
 })

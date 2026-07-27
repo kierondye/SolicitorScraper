@@ -1,9 +1,23 @@
 <script setup lang="ts">
 import type { Location } from '@/types/Location'
 
-defineProps<{
-  locations: Location[]
+const props = withDefaults(
+  defineProps<{
+    locations: Location[]
+    removingLocationId?: string | null
+  }>(),
+  {
+    removingLocationId: null,
+  },
+)
+
+const emit = defineEmits<{
+  remove: [id: string]
 }>()
+
+function isRemoving(id: string) {
+  return props.removingLocationId === id
+}
 </script>
 
 <template>
@@ -16,10 +30,23 @@ defineProps<{
 
     <ul v-else>
       <li
-        v-for="location in locations"
+        v-for="location in props.locations"
         :key="location.id"
       >
-        {{ location.name }}
+        <span>{{ location.name }}</span>
+
+        <button
+          type="button"
+          :disabled="isRemoving(location.id)"
+          :aria-label="
+            isRemoving(location.id)
+              ? `Removing ${location.name}`
+              : `Remove ${location.name}`
+          "
+          @click="emit('remove', location.id)"
+        >
+          {{ isRemoving(location.id) ? 'Removing…' : 'Remove' }}
+        </button>
       </li>
     </ul>
   </section>

@@ -129,6 +129,26 @@ public class LocationApiTests : IDisposable
         Assert.Equal(8, locations?.Length);
     }
 
+    [Fact]
+    public async Task Delete_Location_RemovesLocationAndLocationCountIsSeven()
+    {
+        // Arrange
+        Guid locationIdToDelete = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var client = CreateFactoryClient();
+
+        // Act
+        var deleteLocationResponse = await client.DeleteAsync($"{ApiEndpointPath}/{locationIdToDelete}");
+        var getLocationsResponse = await client.GetAsync(ApiEndpointPath);
+
+        // Assert
+        deleteLocationResponse.EnsureSuccessStatusCode();
+        getLocationsResponse.EnsureSuccessStatusCode();
+        var locations = await getLocationsResponse.Content.ReadFromJsonAsync<Location[]>();
+        Assert.NotNull(locations);
+        Assert.DoesNotContain(locations, location => location.Id == locationIdToDelete);
+        Assert.Equal(7, locations.Length);
+    }
+
     public void Dispose()
     {
         factory.Dispose();

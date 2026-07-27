@@ -8,7 +8,15 @@ public static class LocationEndpoints
         .WithName(nameof(GetLocations));
         routes.MapPost("/", AddLocation)
         .WithName(nameof(AddLocation));
+        routes.MapDelete("/{id:guid}", DeleteLocation)
+        .WithName(nameof(DeleteLocation));
         return routes;
+    }
+
+    private static async Task<IResult> DeleteLocation(Guid id, InMemoryLocationRepository locationRepository)
+    {
+        await locationRepository.RemoveAsync(id);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> AddLocation(AddLocationCommand addLocationCommand, InMemoryLocationRepository locationRepository, SolicitorsDotComClient solicitorsDotComClient)

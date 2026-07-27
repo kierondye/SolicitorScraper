@@ -3,7 +3,11 @@ import { onMounted, ref, watch } from 'vue'
 
 import LocationList from '@/components/LocationList.vue'
 import AddLocationForm from '@/components/AddLocationForm.vue'
-import { createLocation, getLocations } from '@/services/locationsApi'
+import {
+  createLocation,
+  deleteLocation,
+  getLocations,
+} from '@/services/locationsApi'
 import type { Location } from '@/types/Location'
 
 const locations = ref<Location[]>([])
@@ -46,6 +50,14 @@ async function handleAddLocation(name: string) {
     isAddingLocation.value = false
   }
 }
+
+async function handleRemoveLocation(id: string) {
+  await deleteLocation(id)
+
+  locations.value = locations.value.filter(
+    (location) => location.id !== id,
+  )
+}
 </script>
 
 <template>
@@ -71,8 +83,8 @@ async function handleAddLocation(name: string) {
     </p>
 
     <LocationList
-      v-else
       :locations="locations"
+      @remove="handleRemoveLocation"
     />
   </main>
 </template>

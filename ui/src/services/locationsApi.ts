@@ -25,3 +25,16 @@ export async function createLocation(name: string): Promise<Location> {
 
   return (await response.json()) as Location
 }
+
+export async function deleteLocation(id: string): Promise<void> {
+  const response = await fetch(
+    `/api/locations/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  )
+
+  if (!response.ok) {
+    throw new Error('Failed to delete location')
+  }
+}
