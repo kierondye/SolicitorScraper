@@ -16,6 +16,12 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0'
+    host: '0.0.0.0',
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5495',
+        changeOrigin: true,
+      },
+    },
   },
 })
