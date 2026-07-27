@@ -60,10 +60,52 @@ public class LocationApiTests : IDisposable
         Assert.Equal(8, locations.Length);
     }
 
+    [Fact]
+    public async Task Post_NewLocation_AddsNewLocationAndLocationCountIsNine()
+    {
+        // Arrange
+        const string NewLocationName = "Brighton";
+        HttpClient client = CreateFactoryClient();
+
+        // Act
+        var addLocationResponse = await client.PostAsJsonAsync(ApiEndpointPath, new AddLocationRequest(NewLocationName));
+        var getLocationsResponse = await client.GetAsync(ApiEndpointPath);
+
+        // Assert
+        addLocationResponse.EnsureSuccessStatusCode();
+        getLocationsResponse.EnsureSuccessStatusCode();
+        var location = await addLocationResponse.Content.ReadFromJsonAsync<Location>();
+        var locations = await getLocationsResponse.Content.ReadFromJsonAsync<Location[]>();
+        Assert.Equal(NewLocationName, location?.Name);
+        Assert.Equal(9, locations?.Length);
+    }
+
+    [Fact]
+    public async Task Post_DuplicateLocation_ReturnsConflictAndLocationCountIsEight()
+    {
+        // Arrange
+        const string ExistingLocationName = "London";
+        var client = CreateFactoryClient();
+
+        // Act
+        var addLocationResponse = await client.PostAsJsonAsync(ApiEndpointPath, new AddLocationRequest(ExistingLocationName));
+        var getLocationsResponse = await client.GetAsync(ApiEndpointPath);
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, addLocationResponse.StatusCode);
+        getLocationsResponse.EnsureSuccessStatusCode();
+        var locations = await getLocationsResponse.Content.ReadFromJsonAsync<Location[]>();
+        Assert.Equal(8, locations?.Length);
+    }
+
+
+
     public void Dispose()
     {
         factory.Dispose();
     }
 
     private record Location(Guid Id, string Name);
+
+    private record AddLocationRequest(string Name);
 }

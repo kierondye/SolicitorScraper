@@ -6,32 +6,29 @@ public static class LocationEndpoints
     {
         routes.MapGet("/", GetLocations)
         .WithName(nameof(GetLocations));
+        routes.MapPost("/", AddLocation)
+        .WithName(nameof(AddLocation));
         return routes;
     }
 
-    private static readonly Location LondonLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000001"), "London");
-    private static readonly Location BirminghamLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000002"), "Birmingham");
-    private static readonly Location LeedsLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000003"), "Leeds");
-    private static readonly Location ManchesterLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000004"), "Manchester");
-    private static readonly Location SheffieldLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000005"), "Sheffield");
-    private static readonly Location BradfordLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000006"), "Bradford");
-    private static readonly Location LiverpoolLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000007"), "Liverpool");
-    private static readonly Location BristolLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000008"), "Bristol");
-
-    private static async Task<IResult> GetLocations()
+    private static async Task<IResult> AddLocation(AddLocationCommand addLocationCommand, InMemoryLocationRepository locationRepository)
     {
-        Location[] locations = [
-            LondonLocation,
-            BirminghamLocation,
-            LeedsLocation,
-            ManchesterLocation,
-            SheffieldLocation,
-            BradfordLocation,
-            LiverpoolLocation,
-            BristolLocation
-        ];
+        if (!Location.IsValidName(addLocationCommand.Name))
+        {
+            return Results.BadRequest($"Invalid location name: '{addLocationCommand.Name}'.");
+        }
+        Location newLocation = new(Guid.NewGuid(), addLocationCommand.Name);
+        if (await locationRepository.GetByNameAsync(newLocation!.Name) is { } locations && locations.Any())
+        {
+            return Results.Conflict($"A location with the name '{addLocationCommand.Name}' already exists.");
+        }
+        await locationRepository.AddAsync(newLocation!);
+        return Results.Created($"/locations/{newLocation!.Id}", newLocation);
+    }
+
+    private static async Task<IResult> GetLocations(InMemoryLocationRepository locationRepository)
+    {
+        IEnumerable<Location> locations = await locationRepository.GetAsync();
         return Results.Ok(locations.OrderBy(location => location.Name));
     }
 }
-
-internal record Location(Guid Id, string Name);
