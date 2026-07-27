@@ -1,3 +1,5 @@
+using SolicitorScraper.Api.Features.Locations;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -13,5 +15,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.MapGroup("/api/locations").MapLocationEndpoints();
 
 app.Run();
