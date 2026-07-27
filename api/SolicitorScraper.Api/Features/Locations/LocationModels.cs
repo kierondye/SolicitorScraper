@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
+namespace SolicitorScraper.Api.Features.Locations;
+
 public record Location
 {
     [JsonConstructor]

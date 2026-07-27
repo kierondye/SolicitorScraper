@@ -1,9 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Encodings.Web;
-using Microsoft.Extensions.Http.Logging;
 using Microsoft.Extensions.Options;
 
-namespace SolicitorScraper.Api.Features.Locations;
+namespace SolicitorScraper.Api.Features.Shared;
 
 public static class SolicitorsDotComClientRegistration
 {
@@ -43,6 +42,14 @@ public class SolicitorsDotComClient(HttpClient solicitorsDotComClient)
         string cleanLocationName = CleanLocationNameForSolicitorsDotCom(locationName);
         using HttpResponseMessage response = await GetResponseFromSolicitorsDotCom(HttpMethod.Head, cleanLocationName);
         return new LocationValidationResult(response.IsSuccessStatusCode);
+    }
+
+    public async Task<string> GetSolicitorsHtmlAsync(string locationName)
+    {
+        string cleanLocationName = CleanLocationNameForSolicitorsDotCom(locationName);
+        using HttpResponseMessage response = await GetResponseFromSolicitorsDotCom(HttpMethod.Get, cleanLocationName);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync();
     }
 
     private async Task<HttpResponseMessage> GetResponseFromSolicitorsDotCom(HttpMethod httpMethod, string cleanLocationName)

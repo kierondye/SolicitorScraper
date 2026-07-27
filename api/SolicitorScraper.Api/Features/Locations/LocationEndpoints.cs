@@ -1,3 +1,5 @@
+using SolicitorScraper.Api.Features.Shared;
+
 namespace SolicitorScraper.Api.Features.Locations;
 
 public static class LocationEndpoints

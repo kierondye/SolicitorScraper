@@ -157,42 +157,4 @@ public class LocationApiTests : IDisposable
     private record Location(Guid Id, string Name);
 
     private record AddLocationRequest(string Name);
-
-    /// <summary>
-    /// Intercepts HTTP calls and directs www.solicitors.com to local folder.
-    /// </summary>
-    private sealed class OutboundHttpStub : DelegatingHandler
-    {
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            Uri uri = request.RequestUri
-                ?? throw new InvalidOperationException("Request URI was missing.");
-
-            if (!uri.Host.Equals("www.solicitors.com",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"Unexpected outbound HTTP request: {request.Method} {uri}");
-            }
-
-            string filename = Path.GetFileName(uri.AbsolutePath);
-            string fixturePath = Path.Combine(
-                AppContext.BaseDirectory,
-                "solicitors.com",
-                filename);
-
-            if (!File.Exists(fixturePath))
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
-
-            string html = await File.ReadAllTextAsync(
-                fixturePath, cancellationToken);
-
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(html, Encoding.UTF8, "text/html")
-            };
-        }
-    }
 }

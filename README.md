@@ -32,7 +32,7 @@ npm --prefix ui install
 npm --prefix ui run dev
 ```
 
-Open `http://localhost:5173`. The UI proxies API requests to `http://localhost:5246`.
+Open `http://localhost:5173`. The UI proxies API requests to `http://localhost:5495`.
 
 Run the tests with:
 

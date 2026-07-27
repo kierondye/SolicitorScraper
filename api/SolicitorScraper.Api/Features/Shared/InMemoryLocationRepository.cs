@@ -1,17 +1,18 @@
 using System.Collections.Concurrent;
+using SolicitorScraper.Api.Features.Locations;
 
-namespace SolicitorScraper.Api.Features.Locations;
+namespace SolicitorScraper.Api.Features.Shared;
 
 public class InMemoryLocationRepository
 {
-    private static readonly Location LondonLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000001"), "London");
-    private static readonly Location BirminghamLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000002"), "Birmingham");
-    private static readonly Location LeedsLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000003"), "Leeds");
-    private static readonly Location ManchesterLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000004"), "Manchester");
-    private static readonly Location SheffieldLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000005"), "Sheffield");
-    private static readonly Location BradfordLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000006"), "Bradford");
-    private static readonly Location LiverpoolLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000007"), "Liverpool");
-    private static readonly Location BristolLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000008"), "Bristol");
+    public static readonly Location LondonLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000001"), "London");
+    public static readonly Location BirminghamLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000002"), "Birmingham");
+    public static readonly Location LeedsLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000003"), "Leeds");
+    public static readonly Location ManchesterLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000004"), "Manchester");
+    public static readonly Location SheffieldLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000005"), "Sheffield");
+    public static readonly Location BradfordLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000006"), "Bradford");
+    public static readonly Location LiverpoolLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000007"), "Liverpool");
+    public static readonly Location BristolLocation = new(Guid.Parse("00000000-0000-0000-0000-000000000008"), "Bristol");
 
     public static readonly Location[] DefaultLocations = [
         LondonLocation,
@@ -69,5 +70,11 @@ public class InMemoryLocationRepository
             _locationIdDictionary.TryRemove(id, out var removedLocation);
         }
         return Task.CompletedTask;
+    }
+
+    public Task<IEnumerable<Location>> GetByIdAsync(params Guid[] ids)
+    {
+        var locations = _locationIdDictionary.Values.Where(l => ids.Contains(l.Id));
+        return Task.FromResult(locations);
     }
 }

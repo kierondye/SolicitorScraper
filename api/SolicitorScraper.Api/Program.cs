@@ -1,4 +1,6 @@
 using SolicitorScraper.Api.Features.Locations;
+using SolicitorScraper.Api.Features.Shared;
+using SolicitorScraper.Api.Features.Solicitors;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +23,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddValidation();
 builder.Services.AddLocationServices();
 builder.Services.AddSolicitorsDotComClient(builder.Configuration);
+builder.Services.AddSolicitorServices();
 
 var app = builder.Build();
 
@@ -36,5 +39,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.MapGroup("/api/locations").MapLocationEndpoints();
+app.MapGroup("/api/solicitors").MapSolicitorEndpoints();
 
 app.Run();

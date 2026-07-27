@@ -1,5 +1,6 @@
-namespace SolicitorScraper.Api.Features.Locations;
+using SolicitorScraper.Api.Features.Shared;
 
+namespace SolicitorScraper.Api.Features.Locations;
 
 public static class LocationServices
 {
