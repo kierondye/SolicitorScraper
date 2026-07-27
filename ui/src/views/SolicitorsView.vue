@@ -5,6 +5,7 @@ import { getLocations } from '@/services/locationsApi'
 import { getSolicitors } from '@/services/solicitorsApi'
 import type { Location } from '@/types/Location'
 import type { Solicitor } from '@/types/Solicitor'
+import { stringify } from 'csv-stringify/browser/esm/sync'
 
 const solicitors = ref<Solicitor[]>([])
 const locations = ref<Location[]>([])
@@ -78,6 +79,30 @@ async function searchSolicitors() {
   } finally {
     isSearching.value = false
   }
+}
+
+async function exportSolicitors() {
+  const headers = [[
+    "Location", "Name", "Phone number", 
+    "Address", "Website", "Email", 
+    "Description", "More information", 
+    "Quality marks"]];
+  
+  const rows = headers.concat(solicitors.value.map(s => 
+    [s.locationName,s.name,s.phoneNumber,s.address,s.websiteUrl,
+    s.email,s.description,s.moreInfoUrl,s.qualityMarks]));
+
+  const csv = stringify(rows);
+
+  const blob = new Blob([csv], { type: 'text/csv' })
+  const url = window.URL.createObjectURL(blob)
+
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'export.csv'
+  link.click()
+
+  window.URL.revokeObjectURL(url)
 }
 
 const solicitorFilter = ref('')
@@ -198,8 +223,18 @@ onMounted(async () => {
       No solicitors were found for the selected locations.
     </p>
 
+    <button
+      type="button"
+      :disabled="
+          solicitors.length === 0
+      "
+      @click="exportSolicitors"
+    >
+      Export results...
+    </button>
+
     <label for="solicitor-filter">
-      Filter solicitors
+      Filter results
     </label>
 
     <input
