@@ -56,6 +56,10 @@ Tests sit alongside the UI code as `*.spec.ts` files and under [`api/SolicitorSc
 
 The two features share the same `InMemoryLocationRepository` singleton instance. Location changes are therefore immediately visible to solicitor searches without coupling either feature to the other's contract. The data is in memory and resets to the eight defaults whenever the application restarts.
 
+### Snapshot seeding
+
+On startup, the API seeds an in-memory solicitor snapshot for each default location from the saved pages in [`api/solicitors.com`](api/solicitors.com). Seeded snapshot and solicitor dates are randomized across the previous three months. Set `SolicitorSnapshots:SeedOnStartup` to `false` in configuration, or set the `SolicitorSnapshots__SeedOnStartup=false` environment variable, to fetch live results instead.
+
 ### Parsing
 
 `SolicitorsDotComParser` uses a small pattern-matching pipeline rather than a general-purpose HTML parser:
