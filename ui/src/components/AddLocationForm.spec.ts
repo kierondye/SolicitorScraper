@@ -47,5 +47,6 @@ describe('AddLocationForm', () => {
     expect(wrapper.get('input').attributes('disabled')).toBeDefined()
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
     expect(wrapper.get('button').text()).toBe('Adding…')
+    expect(wrapper.get('form').attributes('aria-busy')).toBe('true')
   })
 })

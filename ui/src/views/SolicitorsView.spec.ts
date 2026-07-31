@@ -27,6 +27,7 @@ const testLocation = {
 
 function solicitor(name: string, dateAdded: string): Solicitor {
   return {
+    id: crypto.randomUUID(),
     name,
     address: '1 High Street',
     phoneNumber: '01234567890',
@@ -134,6 +135,7 @@ describe('SolicitorsView', () => {
     }
 
     const solicitor: Solicitor = {
+      id: '7be1c524-f536-47e7-bef4-d1e187cb368b',
       name: 'Example Solicitors',
       address: '1 High Street',
       phoneNumber: '01234567890',
@@ -174,6 +176,7 @@ describe('SolicitorsView', () => {
     }
 
     const solicitor: Solicitor = {
+      id: '7be1c524-f536-47e7-bef4-d1e187cb368b',
       name: 'Example Solicitors',
       address: '1 High Street',
       phoneNumber: '01234567890',
@@ -305,7 +308,7 @@ describe('SolicitorsView', () => {
     expect(wrapper.get('tbody').text()).not.toContain('Older than month')
   })
 
-  it('exports the visible rows with the added value', async () => {
+  it('exports all rows with the added value when the display is filtered', async () => {
     vi.useFakeTimers()
     vi.setSystemTime('2026-07-31T12:00:00Z')
 
@@ -343,7 +346,8 @@ describe('SolicitorsView', () => {
     expect(csv).toContain('Location,Name,Phone number,Added,Address')
     expect(csv).toContain('Included solicitor')
     expect(csv).toContain('1 day ago')
-    expect(csv).not.toContain('Excluded solicitor')
+    expect(csv).toContain('Excluded solicitor')
+    expect(csv).toContain('2 days ago')
   })
 
   it('shows an accessible age chart with counts for all search results', async () => {

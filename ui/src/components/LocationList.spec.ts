@@ -54,4 +54,39 @@ describe('LocationList', () => {
       [bristol.id],
     ])
   })
+
+  it('disables only the location currently being removed', () => {
+    const bath = {
+      id: '04a6678a-a2fe-4e6c-920f-671dce657fd5',
+      name: 'Bath',
+    }
+
+    const bristol = {
+      id: '9db60865-9f12-4df8-934d-314bc00890b9',
+      name: 'Bristol',
+    }
+
+    const wrapper = mount(LocationList, {
+      props: {
+        locations: [bath, bristol],
+        removingLocationId: bristol.id,
+      },
+    })
+
+    expect(
+      wrapper
+        .get('button[aria-label="Removing Bristol"]')
+        .attributes('disabled'),
+    ).toBeDefined()
+
+    expect(
+      wrapper
+        .get('button[aria-label="Remove Bath"]')
+        .attributes('disabled'),
+    ).toBeUndefined()
+
+    expect(
+      wrapper.get('button[aria-label="Removing Bristol"]').text(),
+    ).toBe('Removing…')
+  })
 })
