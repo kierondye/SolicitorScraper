@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SolicitorScraper.Api.Features.Shared;
@@ -15,7 +16,17 @@ public class SolicitorsApiTests : IDisposable
 
     public SolicitorsApiTests()
     {
-        factory = new WebApplicationFactory<Program>();
+        factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.ConfigureAppConfiguration((_, configuration) =>
+                {
+                    configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["SolicitorSnapshots:SeedOnStartup"] = "false"
+                    });
+                });
+            });
     }
 
     private HttpClient CreateFactoryClient(TimeProvider? timeProvider = null)

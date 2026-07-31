@@ -23,7 +23,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddValidation();
 builder.Services.AddLocationServices();
 builder.Services.AddSolicitorsDotComClient(builder.Configuration);
-builder.Services.AddSolicitorServices();
+builder.Services.AddSolicitorServices(builder.Configuration);
 
 var app = builder.Build();
 
