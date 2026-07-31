@@ -345,4 +345,107 @@ describe('SolicitorsView', () => {
     expect(csv).toContain('1 day ago')
     expect(csv).not.toContain('Excluded solicitor')
   })
+
+  it('shows an accessible age chart with counts for all search results', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-07-31T12:00:00Z')
+
+    const wrapper = await mountWithSolicitors([
+      solicitor('Recent solicitor', '2026-07-31T11:00:00Z'),
+      solicitor('Monthly solicitor', '2026-07-20T12:00:00Z'),
+      solicitor('Older solicitor', '2026-06-01T12:00:00Z'),
+    ])
+
+    const chart = wrapper.get('.added-within-chart')
+    expect(chart.get('h2').text()).toBe('Solicitors by date added')
+    expect(chart.get('[role="img"]').attributes('aria-label')).toBe(
+      '1 added within 24 hours, 1 added between 24 hours and 30 days, 1 added over 30 days ago.',
+    )
+    expect(chart.findAll('li').map((item) => item.text())).toEqual([
+      'Within 24 hours1',
+      'Between 24 hours and 30 days1',
+      'Over 30 days ago1',
+    ])
+
+    await wrapper.get('#solicitor-filter').setValue('Recent solicitor')
+    await wrapper.get('#added-within-filter').setValue('day')
+
+    expect(chart.findAll('li').map((item) => item.text())).toEqual([
+      'Within 24 hours1',
+      'Between 24 hours and 30 days1',
+      'Over 30 days ago1',
+    ])
+  })
+
+  it('uses the search completion time consistently across age views', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-07-31T12:00:00Z')
+
+    const wrapper = await mountWithSolicitors([
+      solicitor('Day boundary solicitor', '2026-07-30T12:00:00Z'),
+    ])
+
+    vi.advanceTimersByTime(1)
+    await wrapper.get('#added-within-filter').setValue('day')
+
+    expect(wrapper.get('[role="img"]').attributes('aria-label')).toContain(
+      '1 added within 24 hours',
+    )
+    expect(wrapper.get('tbody').text()).toContain('Day boundary solicitor')
+    expect(wrapper.get('td.added-column').text()).toBe('1 day ago')
+  })
+
+  it('updates the age chart after a subsequent search', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-07-31T12:00:00Z')
+    vi.mocked(getLocations).mockResolvedValue([testLocation])
+    vi.mocked(getSolicitors)
+      .mockResolvedValueOnce({
+        solicitors: [solicitor('Recent solicitor', '2026-07-31T11:00:00Z')],
+      })
+      .mockResolvedValueOnce({
+        solicitors: [
+          solicitor('Monthly solicitor', '2026-07-20T12:00:00Z'),
+          solicitor('Older solicitor', '2026-06-01T12:00:00Z'),
+        ],
+      })
+
+    const wrapper = mount(SolicitorsView)
+    await flushPromises()
+    await wrapper.get(`input[value="${testLocation.id}"]`).setValue(true)
+
+    const searchButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Search solicitors')
+    if (!searchButton) {
+      throw new Error('Expected search button')
+    }
+
+    await searchButton.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="img"]').attributes('aria-label')).toContain(
+      '1 added within 24 hours',
+    )
+
+    await searchButton.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="img"]').attributes('aria-label')).toBe(
+      '0 added within 24 hours, 1 added between 24 hours and 30 days, 1 added over 30 days ago.',
+    )
+  })
+
+  it('does not show the age chart before a search or for an empty result', async () => {
+    vi.mocked(getLocations).mockResolvedValue([testLocation])
+    vi.mocked(getSolicitors).mockResolvedValue({ solicitors: [] })
+
+    const wrapper = mount(SolicitorsView)
+    await flushPromises()
+    expect(wrapper.find('.added-within-chart').exists()).toBe(false)
+
+    await wrapper.get(`input[value="${testLocation.id}"]`).setValue(true)
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.added-within-chart').exists()).toBe(false)
+  })
 })

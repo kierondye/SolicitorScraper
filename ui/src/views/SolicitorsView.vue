@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import SolicitorAddedWithinChart from '@/components/SolicitorAddedWithinChart.vue'
+
 import { getLocations } from '@/services/locationsApi'
 import { getSolicitors } from '@/services/solicitorsApi'
 import type { Location } from '@/types/Location'
 import type { Solicitor } from '@/types/Solicitor'
+import { countSolicitorsAddedWithin, elapsedMilliseconds } from '@/utils/solicitorAddedWithin'
 import { stringify } from 'csv-stringify/browser/esm/sync'
 
 const solicitors = ref<Solicitor[]>([])
+const searchCompletedAt = ref<number | null>(null)
 const locations = ref<Location[]>([])
 const selectedLocationIds = ref<string[]>([])
 
@@ -17,10 +21,6 @@ const millisecondsPerDay = 24 * 60 * 60 * 1000
 const addedWithinDurations: Record<Exclude<AddedWithin, 'any'>, number> = {
   day: millisecondsPerDay,
   month: 30 * millisecondsPerDay,
-}
-
-function elapsedMilliseconds(dateAdded: string, now: number) {
-  return Math.max(0, now - new Date(dateAdded).getTime())
 }
 
 function formatDateAdded(dateAdded: string, now: number) {
@@ -89,6 +89,7 @@ async function searchSolicitors() {
   try {
     const response = await getSolicitors(selectedLocationIds.value)
     solicitors.value = response.solicitors
+    searchCompletedAt.value = Date.now()
 
     lastSearchedLocationIds.value = [...selectedLocationIds.value]
   } catch {
@@ -99,7 +100,7 @@ async function searchSolicitors() {
 }
 
 async function exportSolicitors() {
-  const now = Date.now()
+  const now = resultsAsOf.value
   const headers = [
     [
       'Location',
@@ -146,9 +147,15 @@ async function exportSolicitors() {
 const solicitorFilter = ref('')
 const addedWithinFilter = ref<AddedWithin>('any')
 
+const resultsAsOf = computed(() => searchCompletedAt.value ?? Date.now())
+
+const solicitorAddedWithinCounts = computed(() =>
+  countSolicitorsAddedWithin(solicitors.value, resultsAsOf.value),
+)
+
 const filteredSolicitors = computed(() => {
   const query = solicitorFilter.value.trim().toLowerCase()
-  const now = Date.now()
+  const now = resultsAsOf.value
 
   return solicitors.value.filter((solicitor) => {
     if (!wasAddedWithin(solicitor.dateAdded, addedWithinFilter.value, now)) {
@@ -243,6 +250,8 @@ onMounted(async () => {
       Export results...
     </button>
 
+    <SolicitorAddedWithinChart v-if="solicitors.length > 0" :counts="solicitorAddedWithinCounts" />
+
     <div class="filter-results-control">
       <label for="solicitor-filter"> Filter results </label>
 
@@ -292,7 +301,7 @@ onMounted(async () => {
             <td>{{ solicitor.name }}</td>
             <td>{{ solicitor.phoneNumber }}</td>
             <td class="added-column">
-              {{ formatDateAdded(solicitor.dateAdded, Date.now()) }}
+              {{ formatDateAdded(solicitor.dateAdded, resultsAsOf) }}
             </td>
             <td>
               <button
@@ -314,7 +323,7 @@ onMounted(async () => {
             <td colspan="5">
               <em class="added-value">
                 <strong>Added:</strong>
-                {{ formatDateAdded(solicitor.dateAdded, Date.now()) }}
+                {{ formatDateAdded(solicitor.dateAdded, resultsAsOf) }}
               </em>
             </td>
           </tr>
