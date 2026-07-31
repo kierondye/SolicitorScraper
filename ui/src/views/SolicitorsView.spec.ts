@@ -77,7 +77,9 @@ describe('SolicitorsView', () => {
     }
 
     vi.mocked(getLocations).mockResolvedValue([bristol])
-    vi.mocked(getSolicitors).mockResolvedValue([])
+    vi.mocked(getSolicitors).mockResolvedValue({
+      solicitors: [],
+    })
 
     const wrapper = mount(SolicitorsView)
     await flushPromises()
@@ -111,7 +113,9 @@ describe('SolicitorsView', () => {
     }
 
     vi.mocked(getLocations).mockResolvedValue([bristol])
-    vi.mocked(getSolicitors).mockResolvedValue([solicitor])
+    vi.mocked(getSolicitors).mockResolvedValue({
+      solicitors: [solicitor],
+    })
 
     const wrapper = mount(SolicitorsView)
     await flushPromises()
@@ -150,7 +154,9 @@ describe('SolicitorsView', () => {
     }
 
     vi.mocked(getLocations).mockResolvedValue([bristol])
-    vi.mocked(getSolicitors).mockResolvedValue([solicitor])
+    vi.mocked(getSolicitors).mockResolvedValue({
+      solicitors: [solicitor],
+    })
 
     const wrapper = mount(SolicitorsView)
     await flushPromises()

@@ -6,6 +6,7 @@ namespace SolicitorScraper.Api.Features.Solicitors;
 public static class SolicitorEndpoints
 {
     private const int MaxLocationsAllowedForGetSolicitors = 5;
+    private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromHours(24);
 
     public static IEndpointRouteBuilder MapSolicitorEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -16,9 +17,12 @@ public static class SolicitorEndpoints
 
     private static async Task<IResult> GetSolicitors(
         [FromQuery(Name = "locationId")] Guid[] locationIds, 
-        SolicitorsDotComClient solicitorsDotComClient, 
-        SolicitorsDotComParser solicitorsDotComParser, 
-        InMemoryLocationRepository locationsRepository)
+        InMemoryLocationRepository locationsRepository,
+        InMemorySolicitorSnapshotRepository snapshotsRepository,
+        SolicitorsDotComClient solicitorsDotComClient,
+        SolicitorsDotComParser solicitorsDotComParser,
+        SolicitorSnapshotReconciler snapshotReconciler,
+        TimeProvider timeProvider)
     {
         if (locationIds == null || locationIds.Length == 0)
         {
@@ -39,30 +43,60 @@ public static class SolicitorEndpoints
             return Results.BadRequest("Invalid location IDs provided.");
         }
 
-        var solicitorHtmlTasks = locations.Select(async location =>
+        var snapshotTasks = locations.Select(async location =>
         {
-            var html = await solicitorsDotComClient.GetSolicitorsHtmlAsync(location.Name);
-            var solicitorResultItems = solicitorsDotComParser.ParseSolicitors(html);
+            // Impure: query the snapshot store.
+            var existingSnapshot = await snapshotsRepository
+                .GetAsync(location.Id);
+            var utcNow = timeProvider.GetUtcNow();
 
-            return solicitorResultItems.Select(s =>
-                new SolicitorResult(
-                    s.Name,
-                    s.Address,
-                    s.PhoneNumber,
-                    s.WebsiteUrl,
-                    s.Email,
-                    s.Description,
-                    s.MoreInfoUrl,
-                    s.QualityMarks,
-                    location.Id, 
-                    location.Name));
+            // A cache hit requires no further effects.
+            if (existingSnapshot is not null
+                && utcNow - existingSnapshot.DateAdded < SnapshotLifetime)
+            {
+                return existingSnapshot;
+            }
+
+            // Impure: retrieve source data.
+            var html = await solicitorsDotComClient
+                .GetSolicitorsHtmlAsync(location.Name);
+
+            // Pure: transform explicit inputs into a snapshot.
+            var parsedSolicitors = solicitorsDotComParser
+                .ParseSolicitors(html)
+                .Select(solicitor => new SolicitorResult(
+                    solicitor.Name,
+                    solicitor.Address,
+                    solicitor.PhoneNumber,
+                    solicitor.WebsiteUrl,
+                    solicitor.Email,
+                    solicitor.Description,
+                    solicitor.MoreInfoUrl,
+                    solicitor.QualityMarks,
+                    location.Id,
+                    location.Name,
+                    utcNow))
+                .ToArray();
+            var solicitors = snapshotReconciler.Reconcile(
+                existingSnapshot?.Solicitors ?? [],
+                parsedSolicitors,
+                utcNow);
+            var newSnapshot = new SolicitorSnapshot(
+                location.Id,
+                utcNow,
+                solicitors);
+
+            // Impure: store the completed snapshot.
+            await snapshotsRepository.AddAsync(newSnapshot);
+            return newSnapshot;
         });
 
-        var solicitorResults = (await Task.WhenAll(solicitorHtmlTasks))
-            .SelectMany(results => results)
+        var solicitorResults = (await Task.WhenAll(snapshotTasks))
+            .SelectMany(snapshot => snapshot.Solicitors)
             .OrderBy(solicitorResult => solicitorResult.LocationName)
-            .ThenBy(solicitorResult => solicitorResult.Name);
+            .ThenBy(solicitorResult => solicitorResult.Name)
+            .ToArray();
 
-        return Results.Ok(solicitorResults);
+        return Results.Ok(new SolicitorsResponse(solicitorResults));
     }
 }

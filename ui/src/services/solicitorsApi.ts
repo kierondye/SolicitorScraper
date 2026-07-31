@@ -1,8 +1,8 @@
-import type { Solicitor } from '@/types/Solicitor'
+import type { SolicitorsResponse } from '@/types/SolicitorsResponse'
 
 export async function getSolicitors(
   locationIds: readonly string[],
-): Promise<Solicitor[]> {
+): Promise<SolicitorsResponse> {
   const query = new URLSearchParams()
 
   for (const locationId of locationIds) {
@@ -17,5 +17,5 @@ export async function getSolicitors(
     throw new Error('Failed to load solicitors')
   }
 
-  return (await response.json()) as Solicitor[]
+  return (await response.json()) as SolicitorsResponse
 }

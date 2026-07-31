@@ -66,9 +66,10 @@ async function searchSolicitors() {
   solicitorError.value = ''
 
   try {
-    solicitors.value = await getSolicitors(
+    const response = await getSolicitors(
       selectedLocationIds.value,
     )
+    solicitors.value = response.solicitors
 
     lastSearchedLocationIds.value = [
       ...selectedLocationIds.value,

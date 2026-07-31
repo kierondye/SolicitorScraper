@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SolicitorScraper.Api.Features.Shared;
 
 public class SolicitorsApiTests : IDisposable
@@ -16,7 +18,7 @@ public class SolicitorsApiTests : IDisposable
         factory = new WebApplicationFactory<Program>();
     }
 
-    private HttpClient CreateFactoryClient()
+    private HttpClient CreateFactoryClient(TimeProvider? timeProvider = null)
     {
         var client = factory.WithWebHostBuilder(builder =>
         {
@@ -25,7 +27,13 @@ public class SolicitorsApiTests : IDisposable
                 services.ConfigureHttpClientDefaults(client =>
                 {
                     client.AddHttpMessageHandler(() => new OutboundHttpStub());
-                });            
+                });
+
+                if (timeProvider is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(timeProvider);
+                }
             });
         }).CreateClient();
         return client;
@@ -164,9 +172,9 @@ public class SolicitorsApiTests : IDisposable
 
         // Assert
         response.EnsureSuccessStatusCode();
-        var solicitorResults = await response.Content.ReadFromJsonAsync<List<SolicitorResult>>();
-        Assert.NotNull(solicitorResults);
-        Assert.Contains(expectedSolicitor, solicitorResults);
+        var solicitorsResponse = await response.Content.ReadFromJsonAsync<SolicitorsResponse>();
+        Assert.NotNull(solicitorsResponse);
+        Assert.Contains(expectedSolicitor, solicitorsResponse.Solicitors);
 
         Guid GetLocationId(string locationName)
         {
@@ -185,6 +193,159 @@ public class SolicitorsApiTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Get_WithValidLocation_ReturnsObjectContainingSolicitorsArray()
+    {
+        var client = CreateFactoryClient();
+
+        var response = await client.GetAsync(
+            $"{ApiEndpointPath}?locationId={InMemoryLocationRepository.BristolLocation.Id}");
+
+        response.EnsureSuccessStatusCode();
+        using var responseJson = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync());
+        Assert.Equal(JsonValueKind.Object, responseJson.RootElement.ValueKind);
+        Assert.Equal(
+            JsonValueKind.Array,
+            responseJson.RootElement.GetProperty("solicitors").ValueKind);
+    }
+
+    [Fact]
+    public async Task Get_WithSnapshotYoungerThan24Hours_ReturnsSameSnapshotDate()
+    {
+        var timeProvider = new SettableTimeProvider(
+            new DateTimeOffset(
+                2026, 7, 30, 12, 34, 56, TimeSpan.Zero));
+        var client = CreateFactoryClient(timeProvider);
+        var endpoint = $"{ApiEndpointPath}?locationId={
+            InMemoryLocationRepository.BristolLocation.Id}";
+
+        var firstResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        timeProvider.UtcNow = timeProvider.UtcNow.AddHours(24).AddTicks(-1);
+
+        var secondResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        Assert.NotNull(firstResponse);
+        Assert.NotNull(secondResponse);
+        var snapshotDate = Assert.Single(
+            firstResponse.Solicitors
+                .Select(solicitor => solicitor.DateAdded)
+                .Distinct());
+        Assert.All(
+            secondResponse.Solicitors,
+            solicitor => Assert.Equal(snapshotDate, solicitor.DateAdded));
+    }
+
+    [Fact]
+    public async Task Get_WithSnapshotExactly24HoursOld_PreservesSolicitorDates()
+    {
+        var firstSnapshotDate = new DateTimeOffset(
+            2026, 7, 30, 12, 34, 56, TimeSpan.Zero);
+        var refreshedSnapshotDate = firstSnapshotDate.AddHours(24);
+        var timeProvider = new SettableTimeProvider(firstSnapshotDate);
+        var client = CreateFactoryClient(timeProvider);
+        var endpoint = $"{ApiEndpointPath}?locationId={
+            InMemoryLocationRepository.BristolLocation.Id}";
+
+        await client.GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        timeProvider.UtcNow = refreshedSnapshotDate;
+
+        var refreshedResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        Assert.NotNull(refreshedResponse);
+        Assert.All(
+            refreshedResponse.Solicitors,
+            solicitor => Assert.Equal(
+                firstSnapshotDate,
+                solicitor.DateAdded));
+    }
+
+    [Fact]
+    public async Task Get_WithSnapshotOlderThan24Hours_ReplacesCachedSnapshot()
+    {
+        var firstSnapshotDate = new DateTimeOffset(
+            2026, 7, 30, 12, 34, 56, TimeSpan.Zero);
+        var refreshedSnapshotDate = firstSnapshotDate.AddHours(25);
+        var timeProvider = new SettableTimeProvider(firstSnapshotDate);
+        var client = CreateFactoryClient(timeProvider);
+        var endpoint = $"{ApiEndpointPath}?locationId={
+            InMemoryLocationRepository.BristolLocation.Id}";
+
+        await client.GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        timeProvider.UtcNow = refreshedSnapshotDate;
+        var refreshedResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        timeProvider.UtcNow = refreshedSnapshotDate.AddHours(1);
+        var cachedResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(endpoint);
+
+        Assert.NotNull(refreshedResponse);
+        Assert.NotNull(cachedResponse);
+        Assert.All(
+            refreshedResponse.Solicitors,
+            solicitor => Assert.Equal(
+                firstSnapshotDate,
+                solicitor.DateAdded));
+        Assert.All(
+            cachedResponse.Solicitors,
+            solicitor => Assert.Equal(
+                firstSnapshotDate,
+                solicitor.DateAdded));
+    }
+
+    [Fact]
+    public async Task Get_WithCachedAndNewLocation_ReturnsTheirSnapshotDates()
+    {
+        var firstSnapshotDate = new DateTimeOffset(
+            2026, 7, 30, 12, 34, 56, TimeSpan.Zero);
+        var secondSnapshotDate = firstSnapshotDate.AddHours(23);
+        var timeProvider = new SettableTimeProvider(firstSnapshotDate);
+        var client = CreateFactoryClient(timeProvider);
+
+        var firstResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(
+                $"{ApiEndpointPath}?locationId={
+                    InMemoryLocationRepository.BristolLocation.Id}");
+
+        timeProvider.UtcNow = secondSnapshotDate;
+
+        var secondResponse = await client
+            .GetFromJsonAsync<SnapshotSolicitorsResponse>(
+                $"{ApiEndpointPath}?locationId={
+                    InMemoryLocationRepository.BristolLocation.Id
+                }&locationId={
+                    InMemoryLocationRepository.LeedsLocation.Id}");
+
+        Assert.NotNull(firstResponse);
+        Assert.NotNull(secondResponse);
+        Assert.All(
+            firstResponse.Solicitors,
+            solicitor => Assert.Equal(
+                firstSnapshotDate,
+                solicitor.DateAdded));
+        Assert.All(
+            secondResponse.Solicitors.Where(
+                solicitor => solicitor.LocationId
+                    == InMemoryLocationRepository.BristolLocation.Id),
+            solicitor => Assert.Equal(
+                firstSnapshotDate,
+                solicitor.DateAdded));
+        Assert.All(
+            secondResponse.Solicitors.Where(
+                solicitor => solicitor.LocationId
+                    == InMemoryLocationRepository.LeedsLocation.Id),
+            solicitor => Assert.Equal(
+                secondSnapshotDate,
+                solicitor.DateAdded));
+    }
+
     public void Dispose()
     {
         factory.Dispose();
@@ -194,4 +355,21 @@ public class SolicitorsApiTests : IDisposable
         string Name, string Address, string PhoneNumber, string WebsiteUrl, 
         string Email, string Description, string MoreInfoUrl, string QualityMarks, 
         Guid LocationId, string LocationName);
+
+    public record SolicitorsResponse(SolicitorResult[] Solicitors);
+    public record SnapshotSolicitorResult(
+        Guid LocationId,
+        DateTimeOffset DateAdded);
+
+    public record SnapshotSolicitorsResponse(
+        SnapshotSolicitorResult[] Solicitors);
+
+    private sealed class SettableTimeProvider(DateTimeOffset utcNow)
+        : TimeProvider
+    {
+        public DateTimeOffset UtcNow { get; set; } = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => UtcNow;
+    }
+
 }
