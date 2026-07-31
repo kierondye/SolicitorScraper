@@ -9,4 +9,5 @@ export interface Solicitor {
   qualityMarks: string
   locationId: string
   locationName: string
+  dateAdded: string
 }

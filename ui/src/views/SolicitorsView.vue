@@ -11,6 +11,36 @@ const solicitors = ref<Solicitor[]>([])
 const locations = ref<Location[]>([])
 const selectedLocationIds = ref<string[]>([])
 
+type AddedWithin = 'any' | 'day' | 'month'
+
+const millisecondsPerDay = 24 * 60 * 60 * 1000
+const addedWithinDurations: Record<Exclude<AddedWithin, 'any'>, number> = {
+  day: millisecondsPerDay,
+  month: 30 * millisecondsPerDay,
+}
+
+function elapsedMilliseconds(dateAdded: string, now: number) {
+  return Math.max(0, now - new Date(dateAdded).getTime())
+}
+
+function formatDateAdded(dateAdded: string, now: number) {
+  const elapsedDays = Math.floor(elapsedMilliseconds(dateAdded, now) / millisecondsPerDay)
+
+  if (elapsedDays === 0) {
+    return 'Today'
+  }
+
+  return elapsedDays === 1 ? '1 day ago' : `${elapsedDays} days ago`
+}
+
+function wasAddedWithin(dateAdded: string, addedWithin: AddedWithin, now: number) {
+  if (addedWithin === 'any') {
+    return true
+  }
+
+  return elapsedMilliseconds(dateAdded, now) <= addedWithinDurations[addedWithin]
+}
+
 const lastSearchedLocationIds = ref<string[] | null>(null)
 
 const expandedSolicitorKey = ref<string | null>(null)
@@ -19,14 +49,10 @@ function solicitorKey(solicitor: Solicitor, index: number) {
   return `${solicitor.locationId}-${index}`
 }
 
-function toggleSolicitorDetails(
-  solicitor: Solicitor,
-  index: number,
-) {
+function toggleSolicitorDetails(solicitor: Solicitor, index: number) {
   const key = solicitorKey(solicitor, index)
 
-  expandedSolicitorKey.value =
-    expandedSolicitorKey.value === key ? null : key
+  expandedSolicitorKey.value = expandedSolicitorKey.value === key ? null : key
 }
 
 const resultsAreOutdated = computed(() => {
@@ -38,9 +64,7 @@ const resultsAreOutdated = computed(() => {
 
   return (
     searchedIds.length !== selectedLocationIds.value.length ||
-    selectedLocationIds.value.some(
-      (id) => !searchedIds.includes(id),
-    )
+    selectedLocationIds.value.some((id) => !searchedIds.includes(id))
   )
 })
 
@@ -53,11 +77,8 @@ const locationError = ref('')
 function isLocationDisabled(id: string) {
   return (
     isSearching.value ||
-    (
-      selectedLocationIds.value.length >=
-        maximumSelectedLocations &&
-      !selectedLocationIds.value.includes(id)
-    )
+    (selectedLocationIds.value.length >= maximumSelectedLocations &&
+      !selectedLocationIds.value.includes(id))
   )
 }
 
@@ -66,34 +87,50 @@ async function searchSolicitors() {
   solicitorError.value = ''
 
   try {
-    const response = await getSolicitors(
-      selectedLocationIds.value,
-    )
+    const response = await getSolicitors(selectedLocationIds.value)
     solicitors.value = response.solicitors
 
-    lastSearchedLocationIds.value = [
-      ...selectedLocationIds.value,
-    ]
+    lastSearchedLocationIds.value = [...selectedLocationIds.value]
   } catch {
-    solicitorError.value =
-      'The solicitors could not be loaded. Please try again.'
+    solicitorError.value = 'The solicitors could not be loaded. Please try again.'
   } finally {
     isSearching.value = false
   }
 }
 
 async function exportSolicitors() {
-  const headers = [[
-    "Location", "Name", "Phone number", 
-    "Address", "Website", "Email", 
-    "Description", "More information", 
-    "Quality marks"]];
-  
-  const rows = headers.concat(solicitors.value.map(s => 
-    [s.locationName,s.name,s.phoneNumber,s.address,s.websiteUrl,
-    s.email,s.description,s.moreInfoUrl,s.qualityMarks]));
+  const now = Date.now()
+  const headers = [
+    [
+      'Location',
+      'Name',
+      'Phone number',
+      'Added',
+      'Address',
+      'Website',
+      'Email',
+      'Description',
+      'More information',
+      'Quality marks',
+    ],
+  ]
 
-  const csv = stringify(rows);
+  const rows = headers.concat(
+    filteredSolicitors.value.map((s) => [
+      s.locationName,
+      s.name,
+      s.phoneNumber,
+      formatDateAdded(s.dateAdded, now),
+      s.address,
+      s.websiteUrl,
+      s.email,
+      s.description,
+      s.moreInfoUrl,
+      s.qualityMarks,
+    ]),
+  )
+
+  const csv = stringify(rows)
 
   const blob = new Blob([csv], { type: 'text/csv' })
   const url = window.URL.createObjectURL(blob)
@@ -107,15 +144,20 @@ async function exportSolicitors() {
 }
 
 const solicitorFilter = ref('')
+const addedWithinFilter = ref<AddedWithin>('any')
 
 const filteredSolicitors = computed(() => {
   const query = solicitorFilter.value.trim().toLowerCase()
-
-  if (!query) {
-    return solicitors.value
-  }
+  const now = Date.now()
 
   return solicitors.value.filter((solicitor) => {
+    if (!wasAddedWithin(solicitor.dateAdded, addedWithinFilter.value, now)) {
+      return false
+    }
+
+    if (!query) {
+      return true
+    }
     const searchableValues = [
       solicitor.name,
       solicitor.address,
@@ -128,17 +170,12 @@ const filteredSolicitors = computed(() => {
       solicitor.locationName,
     ]
 
-    return searchableValues.some((value) =>
-      value.toLowerCase().includes(query),
-    )
+    return searchableValues.some((value) => value.toLowerCase().includes(query))
   })
 })
 
 function resolveSolicitorsUrl(url: string) {
-  return new URL(
-    url,
-    'https://www.solicitors.com/',
-  ).toString()
+  return new URL(url, 'https://www.solicitors.com/').toString()
 }
 
 function resolveEmailUrl(email: string) {
@@ -153,26 +190,19 @@ onMounted(async () => {
   try {
     locations.value = await getLocations()
   } catch {
-    locationError.value =
-      'The locations could not be loaded.'
+    locationError.value = 'The locations could not be loaded.'
   }
 })
 </script>
 
 <template>
   <section>
-    <p
-      v-if="locationError"
-      role="alert"
-    >
+    <p v-if="locationError" role="alert">
       {{ locationError }}
     </p>
 
     <div class="location-options">
-      <label
-        v-for="location in locations"
-        :key="location.id"
-      >
+      <label v-for="location in locations" :key="location.id">
         <input
           v-model="selectedLocationIds"
           type="checkbox"
@@ -184,82 +214,70 @@ onMounted(async () => {
       </label>
     </div>
 
-    <p>
-      {{ selectedLocationIds.length }} of
-      {{ maximumSelectedLocations }} locations selected
-    </p>
+    <p>{{ selectedLocationIds.length }} of {{ maximumSelectedLocations }} locations selected</p>
 
     <button
       type="button"
-      :disabled="
-          selectedLocationIds.length === 0 || isSearching
-      "
+      :disabled="selectedLocationIds.length === 0 || isSearching"
       @click="searchSolicitors"
     >
       {{ isSearching ? 'Searching…' : 'Search solicitors' }}
     </button>
 
-    <p
-      v-if="solicitorError"
-      role="alert"
-    >
+    <p v-if="solicitorError" role="alert">
       {{ solicitorError }}
     </p>
 
-    <p
-      v-if="resultsAreOutdated"
-      role="status"
-    >
+    <p v-if="resultsAreOutdated" role="status">
       Selection changed. Search again to update results.
     </p>
 
     <p
-      v-if="
-        lastSearchedLocationIds !== null &&
-        solicitors.length === 0 &&
-        !solicitorError
-      "
+      v-if="lastSearchedLocationIds !== null && solicitors.length === 0 && !solicitorError"
       role="status"
     >
       No solicitors were found for the selected locations.
     </p>
 
-    <button
-      type="button"
-      :disabled="
-          solicitors.length === 0
-      "
-      @click="exportSolicitors"
-    >
+    <button type="button" :disabled="solicitors.length === 0" @click="exportSolicitors">
       Export results...
     </button>
 
-    <label for="solicitor-filter">
-      Filter results
-    </label>
+    <div class="filter-results-control">
+      <label for="solicitor-filter"> Filter results </label>
 
-    <input
-      id="solicitor-filter"
-      v-model="solicitorFilter"
-      type="search"
-    />
+      <input id="solicitor-filter" v-model="solicitorFilter" type="search" />
+    </div>
 
-    <p
-      v-if="
-        solicitors.length > 0 &&
-        filteredSolicitors.length === 0
-      "
-      role="status"
-    >
+    <div class="added-within-control">
+      <label for="added-within-filter"> Added within </label>
+
+      <select id="added-within-filter" v-model="addedWithinFilter">
+        <option value="any">Any time</option>
+        <option value="day">Last 24 hours</option>
+        <option value="month">Last 30 days</option>
+      </select>
+    </div>
+
+    <p v-if="solicitors.length > 0 && filteredSolicitors.length === 0" role="status">
       No solicitors match your filter.
     </p>
 
     <table v-if="solicitors.length > 0" class="results-table">
+      <colgroup>
+        <col />
+        <col />
+        <col />
+        <col class="added-column" />
+        <col />
+      </colgroup>
+
       <thead>
-          <tr>
+        <tr>
           <th scope="col">Location</th>
           <th scope="col">Name</th>
           <th scope="col">Phone number</th>
+          <th scope="col" class="added-column">Added</th>
           <th scope="col">Details</th>
         </tr>
       </thead>
@@ -269,20 +287,19 @@ onMounted(async () => {
           v-for="(solicitor, index) in filteredSolicitors"
           :key="solicitorKey(solicitor, index)"
         >
-          <tr>
+          <tr class="solicitor-row">
             <td>{{ solicitor.locationName }}</td>
             <td>{{ solicitor.name }}</td>
             <td>{{ solicitor.phoneNumber }}</td>
+            <td class="added-column">
+              {{ formatDateAdded(solicitor.dateAdded, Date.now()) }}
+            </td>
             <td>
               <button
                 type="button"
-                :aria-expanded="
-                  expandedSolicitorKey ===
-                    solicitorKey(solicitor, index)
-                "
+                :aria-expanded="expandedSolicitorKey === solicitorKey(solicitor, index)"
                 :aria-label="
-                  expandedSolicitorKey ===
-                    solicitorKey(solicitor, index)
+                  expandedSolicitorKey === solicitorKey(solicitor, index)
                     ? `Hide details for ${solicitor.name}`
                     : `Show details for ${solicitor.name}`
                 "
@@ -293,33 +310,34 @@ onMounted(async () => {
             </td>
           </tr>
 
+          <tr class="added-row">
+            <td colspan="5">
+              <em class="added-value">
+                <strong>Added:</strong>
+                {{ formatDateAdded(solicitor.dateAdded, Date.now()) }}
+              </em>
+            </td>
+          </tr>
+
           <tr
-            v-if="
-              expandedSolicitorKey ===
-                solicitorKey(solicitor, index)
-            "
+            v-if="expandedSolicitorKey === solicitorKey(solicitor, index)"
+            class="solicitor-details-row"
           >
-            <td colspan="4" class="solicitor-details">
+            <td colspan="5" class="solicitor-details">
               <dl>
                 <dt>Address</dt>
                 <dd>{{ solicitor.address }}</dd>
 
                 <dt>Website</dt>
                 <dd>
-                  <a
-                    :href="solicitor.websiteUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a :href="solicitor.websiteUrl" target="_blank" rel="noopener noreferrer">
                     Visit website
                   </a>
                 </dd>
 
                 <dt>Email</dt>
                 <dd>
-                  <a :href="resolveEmailUrl(solicitor.email)">
-                    Email
-                  </a>
+                  <a :href="resolveEmailUrl(solicitor.email)"> Email </a>
                 </dd>
 
                 <dt>Description</dt>
@@ -356,6 +374,14 @@ onMounted(async () => {
 
 .location-options label {
   display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.filter-results-control,
+.added-within-control {
+  display: inline-flex;
+  flex-wrap: wrap;
   gap: 0.375rem;
   align-items: center;
 }
@@ -400,6 +426,10 @@ onMounted(async () => {
   border-bottom: 1px solid var(--colour-border-light);
 }
 
+.added-row {
+  display: none;
+}
+
 .solicitor-details {
   width: 100%;
   overflow-wrap: anywhere;
@@ -423,6 +453,53 @@ onMounted(async () => {
 }
 
 @media (max-width: 40rem) {
+  .results-table {
+    --phone-shell-padding: clamp(1rem, 3vw, 3rem);
+
+    display: block;
+    width: calc(100% + var(--phone-shell-padding) + var(--phone-shell-padding));
+    margin-inline: calc(0rem - var(--phone-shell-padding));
+  }
+
+  .results-table colgroup {
+    display: none;
+  }
+
+  .results-table thead,
+  .results-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .results-table thead > tr,
+  .results-table .solicitor-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  th.added-column,
+  td.added-column {
+    display: none;
+  }
+
+  .results-table tbody > .solicitor-row {
+    border-bottom: 0;
+  }
+
+  .added-row,
+  .solicitor-details-row,
+  .added-row > td,
+  .solicitor-details {
+    display: block;
+    width: 100%;
+  }
+
+  .added-value {
+    font-style: italic;
+    font-synthesis: style;
+  }
+
   .solicitor-details dl {
     display: block;
   }
